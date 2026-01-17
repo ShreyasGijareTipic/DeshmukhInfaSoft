@@ -98,25 +98,97 @@ class ProjectSummaryController extends Controller
                     'amount' => (float) $item->total
                 ]);
 
-            // ---------- Orders Data (Revenue from Orders Table) ----------
-            // Total Amount = finalAmount (includes tax)
-            // Paid Amount = paidAmount
-            // Pending Amount = finalAmount - paidAmount
+            // ---------- Orders Data with All Required Fields ----------
             $ordersData = Order::where('company_id', $companyId)
                 ->where('project_id', $project->id)
                 ->selectRaw('
-                    SUM(finalAmount) as total_amount,
+                    SUM(totalAmount) as total_amount_without_gst,
+                    SUM(finalAmount) as final_amount_with_gst,
                     SUM(paidAmount) as paid_amount,
-                    SUM(finalAmount - paidAmount) as pending_amount
+                    SUM(finalAmount - paidAmount) as pending_amount,
+                    SUM(cgst) as total_cgst,
+                    SUM(sgst) as total_sgst,
+                    SUM(igst) as total_igst,
+                    SUM(gst) as total_gst,
+                    SUM(discount) as total_discount
                 ')
                 ->first();
 
-            $totalAmount = $ordersData->total_amount ?? 0;
+            // Extract values
+            $totalAmountWithoutGST = $ordersData->total_amount_without_gst ?? 0;
+            $finalAmountWithGST = $ordersData->final_amount_with_gst ?? 0;
             $paidAmount = $ordersData->paid_amount ?? 0;
             $pendingAmount = $ordersData->pending_amount ?? 0;
+            
+            // GST breakdown
+            $totalCGST = $ordersData->total_cgst ?? 0;
+            $totalSGST = $ordersData->total_sgst ?? 0;
+            $totalIGST = $ordersData->total_igst ?? 0;
+            $totalGST = $ordersData->total_gst ?? 0;
+            $totalDiscount = $ordersData->total_discount ?? 0;
+
+            // Get individual order details with all required fields
+            $orderDetails = Order::where('company_id', $companyId)
+                ->where('project_id', $project->id)
+                ->select([
+                    'id',
+                    'customer_id',
+                    'project_id',
+                    'company_id',
+                    'long',
+                    'lat',
+                    'profit',
+                    'finalAmount',
+                    'totalAmount',
+                    'paidAmount',
+                    'discount',
+                    'paymentType',
+                    'invoiceType',
+                    'orderStatus',
+                    'deliveryTime',
+                    'deliveryDate',
+                    'invoiceDate',
+                    'show',
+                    'payLater',
+                    'isSettled',
+                    'invoice_number',
+                    'cgst',
+                    'sgst',
+                    'gst',
+                    'igst'
+                ])
+                ->get()
+                ->map(fn($order) => [
+                    'id' => $order->id,
+                    'customer_id' => $order->customer_id,
+                    'project_id' => $order->project_id,
+                    'company_id' => $order->company_id,
+                    'long' => $order->long,
+                    'lat' => $order->lat,
+                    'profit' => (float) $order->profit,
+                    'final_amount' => (float) $order->finalAmount, // totalAmount + GST
+                    'total_amount' => (float) $order->totalAmount, // Amount without GST
+                    'paid_amount' => (float) $order->paidAmount,
+                    'pending_amount' => (float) ($order->finalAmount - $order->paidAmount),
+                    'discount' => (float) $order->discount,
+                    'payment_type' => $order->paymentType,
+                    'invoice_type' => $order->invoiceType,
+                    'order_status' => $order->orderStatus,
+                    'delivery_time' => $order->deliveryTime,
+                    'delivery_date' => $order->deliveryDate,
+                    'invoice_date' => $order->invoiceDate,
+                    'show' => $order->show,
+                    'pay_later' => $order->payLater,
+                    'is_settled' => $order->isSettled,
+                    'invoice_number' => $order->invoice_number,
+                    'cgst' => (float) $order->cgst,
+                    'sgst' => (float) $order->sgst,
+                    'gst' => (float) $order->gst,
+                    'igst' => (float) $order->igst,
+                    'gst_amount' => (float) ($order->cgst + $order->sgst + $order->igst),
+                ]);
 
             // ---------- Income (Bank-wise payment tracking ONLY) ----------
-            // This is only for showing which bank account received payments
             $receiverBanks = Income::select('receivers_bank', DB::raw('SUM(received_amount) as amount'))
                 ->where('company_id', $companyId)
                 ->where('project_id', $project->id)
@@ -127,10 +199,10 @@ class ProjectSummaryController extends Controller
                     'amount' => (float) $r->amount
                 ]);
 
-            // ---------- Profit / Loss Calculation ----------
-            // Profit/Loss = Total Order Amount (finalAmount with tax) - Total Expenses
-            $profitLoss = $totalAmount - $totalExpenses;
-            $isProfit = $profitLoss >= 0;
+            // ---------- Sales Calculation (Renamed from Profit/Loss) ----------
+            // Net Balance = Final Amount (with GST) - Total Expenses
+            $netBalance = $finalAmountWithGST - $totalExpenses;
+            $isPositiveBalance = $netBalance >= 0;
 
             // ---------- Response ----------
             $response[] = [
@@ -148,34 +220,61 @@ class ProjectSummaryController extends Controller
                 'avg_survey_rate' => (float) $avgSurveyRate,
                 'total_survey_billing_amount' => (float) $totalSurveyBilling,
 
-                // Revenue from Orders (finalAmount includes tax)
-                'total_amount' => (float) $totalAmount,
-                'paid_amount' => (float) $paidAmount,
-                'pending_amount' => (float) $pendingAmount,
+                // Sales Section (4 key blocks)
+                'sales' => [
+                    'total_amount' => (float) $totalAmountWithoutGST, // Amount without GST
+                    'gst_amount' => (float) $totalGST, // Total GST
+                    'expense_amount' => (float) $totalExpenses, // Total Expenses
+                    'net_balance' => (float) $netBalance, // Net Balance (not profit/loss)
+                    'is_positive_balance' => $isPositiveBalance,
+                    
+                    // GST breakdown for reference
+                    'gst_breakdown' => [
+                        'cgst' => (float) $totalCGST,
+                        'sgst' => (float) $totalSGST,
+                        'igst' => (float) $totalIGST,
+                        'total_gst' => (float) $totalGST,
+                    ],
+                ],
+
+                // Payment / Order Details (with GST indication)
+                'order_summary' => [
+                    'total_amount_without_gst' => (float) $totalAmountWithoutGST,
+                    'gst_amount' => (float) $totalGST,
+                    'final_amount_with_gst' => (float) $finalAmountWithGST, // This includes GST
+                    'paid_amount' => (float) $paidAmount,
+                    'pending_amount' => (float) $pendingAmount,
+                    'total_discount' => (float) $totalDiscount,
+                    'note' => 'Final Amount includes GST (Total Amount + GST Amount)',
+                ],
+
+                // Individual order details with all required fields
+                'order_details' => $orderDetails,
 
                 // Expenses breakdown
-                'transport' => (float) $transport,
-                'other_billing' => (float) $otherBilling,
-                'total_diesel_amount' => (float) $diesel,
-                'extra_billing' => (float) $extraBilling,
-                'total_expenses' => (float) $totalExpenses,
+                'expenses' => [
+                    'transport' => (float) $transport,
+                    'other_billing' => (float) $otherBilling,
+                    'diesel' => (float) $diesel,
+                    'extra_billing' => (float) $extraBilling,
+                    'total_expenses' => (float) $totalExpenses,
+                ],
 
                 // Receiver banks (bank-wise payment tracking from Income table)
                 'receiver_banks' => $receiverBanks,
 
-                // Profit/Loss calculation
-                'profit_or_loss' => (float) $profitLoss,
-                'is_profit' => $isProfit,
+                // Expense breakdown for analysis
+                'expense_breakdown' => $expenseBreakdown,
                 
-                // Additional calculation details
+                // Calculation details for transparency
                 'calculation_details' => [
-                    'revenue' => (float) $totalAmount,
-                    'expenses' => (float) $totalExpenses,
-                    'result' => (float) $profitLoss,
+                    'total_amount_without_gst' => (float) $totalAmountWithoutGST,
+                    'gst_amount' => (float) $totalGST,
+                    'final_amount_with_gst' => (float) $finalAmountWithGST,
+                    'total_expenses' => (float) $totalExpenses,
+                    'net_balance' => (float) $netBalance,
+                    'formula' => 'Net Balance = Final Amount (with GST) - Total Expenses',
                 ],
-                
-                // Expense breakdown for debugging
-                'expense_breakdown' => $expenseBreakdown
             ];
         }
 

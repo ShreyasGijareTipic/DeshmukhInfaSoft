@@ -1236,17 +1236,16 @@ const ProjectSummary = () => {
   const [selectedProjectId, setSelectedProjectId] = useState('');
   const [error, setError] = useState('');
   
-  // Vendor section states
   const [vendorPayments, setVendorPayments] = useState([]);
   const [loadingVendors, setLoadingVendors] = useState(false);
   const [showVendorDetails, setShowVendorDetails] = useState(false);
 
-  // Raw Materials section states
   const [rawMaterials, setRawMaterials] = useState([]);
   const [loadingRawMaterials, setLoadingRawMaterials] = useState(false);
   const [showRawMaterialDetails, setShowRawMaterialDetails] = useState(false);
 
-  // Indian currency formatter
+  const [showOrderDetails, setShowOrderDetails] = useState(false);
+
   const formatIndianCurrency = (amount) => {
     return new Intl.NumberFormat('en-IN', {
       style: 'currency',
@@ -1256,7 +1255,6 @@ const ProjectSummary = () => {
     }).format(Number(amount || 0));
   };
 
-  // Format number with Indian locale
   const formatNumber = (num) => {
     return Number(num || 0).toLocaleString('en-IN', {
       minimumFractionDigits: 2,
@@ -1264,7 +1262,6 @@ const ProjectSummary = () => {
     });
   };
 
-  // Fetch vendor payments
   const fetchVendorPayments = async (projectId) => {
     if (!projectId) return;
     
@@ -1280,7 +1277,6 @@ const ProjectSummary = () => {
     }
   };
 
-  // Fetch raw materials
   const fetchRawMaterials = async (projectId) => {
     if (!projectId) return;
 
@@ -1296,7 +1292,6 @@ const ProjectSummary = () => {
     }
   };
 
-  // Calculate vendor totals
   const getVendorTotals = () => {
     return vendorPayments.reduce(
       (totals, vendor) => ({
@@ -1308,12 +1303,10 @@ const ProjectSummary = () => {
     );
   };
 
-  // Calculate raw material total
   const getRawMaterialTotal = () => {
     return rawMaterials.reduce((total, material) => total + Number(material.used_qty || 0), 0);
   };
 
-  // Get payment status
   const getPaymentStatus = (vendor) => {
     const total = parseFloat(vendor.total_amount || 0);
     const paid = parseFloat(vendor.paid_amount || 0);
@@ -1323,7 +1316,17 @@ const ProjectSummary = () => {
     return { text: 'Partial', color: 'warning' };
   };
 
-  // Fetch project summary
+  const getOrderStatusBadge = (status) => {
+    const statusStr = String(status || '').toLowerCase();
+    const statusMap = {
+      'pending': { color: 'warning', text: 'Pending' },
+      'completed': { color: 'success', text: 'Completed' },
+      'cancelled': { color: 'danger', text: 'Cancelled' },
+      'processing': { color: 'info', text: 'Processing' },
+    };
+    return statusMap[statusStr] || { color: 'secondary', text: status || 'Unknown' };
+  };
+
   const fetchProjectSummary = async (projectId = null) => {
     setLoading(true);
     try {
@@ -1405,7 +1408,6 @@ const ProjectSummary = () => {
 
           {currentProject && (
             <CForm>
-              {/* Project Selection */}
               <CCard className="mb-4 border-0" color="primary" textColor="dark">
                 <CCardBody className="bg-primary-subtle rounded">
                   <h5 className="text-primary mb-3 d-flex align-items-center">
@@ -1437,56 +1439,56 @@ const ProjectSummary = () => {
                 </CCardBody>
               </CCard>
 
-              {/* Profit/Loss - Enhanced Display with Equal Width Columns */}
               <CCard
                 className="mb-4 border-0"
-                color={currentProject.is_profit ? "success" : "danger"}
+                color={currentProject.sales?.is_positive_balance ? "success" : "danger"}
                 textColor="dark"
               >
                 <CCardBody
-                  className={`${currentProject.is_profit ? 'bg-success-subtle' : 'bg-danger-subtle'} rounded`}
+                  className={`${currentProject.sales?.is_positive_balance ? 'bg-success-subtle' : 'bg-danger-subtle'} rounded`}
                 >
-                  <h5 className={`${currentProject.is_profit ? 'text-success' : 'text-danger'} mb-3`}>
-                    {currentProject.is_profit ? '💰 Profit' : '📉 Loss'}
-                  </h5>
+                  <div className="d-flex justify-content-between align-items-center mb-3">
+                    <h5 className={`${currentProject.sales?.is_positive_balance ? 'text-success' : 'text-danger'} mb-0`}>
+                      Sales
+                    </h5>
+                    <small className="text-muted fst-italic">* Excluding GST</small>
+                  </div>
                   <CRow className="g-3">
                     <CCol lg={4} md={4} sm={12}>
-                      <CFormLabel className="fs-6 fw-bold">Total Amount</CFormLabel>
+                      <CFormLabel className="fs-6 fw-bold">Total Amount (without GST)</CFormLabel>
                       <CInputGroup>
-                        <CInputGroupText className="bg-info text-white">₹</CInputGroupText>
+                        <CInputGroupText className="bg-primary text-white">₹</CInputGroupText>
                         <CFormInput
-                          value={formatIndianCurrency(currentProject.total_amount)}
+                          value={formatIndianCurrency(currentProject.sales?.total_amount || 0)}
                           readOnly
-                          className="bg-white fw-bold text-info"
+                          className="bg-white fw-bold text-primary"
                         />
                       </CInputGroup>
                     </CCol>
                     <CCol lg={4} md={4} sm={12}>
-                      <CFormLabel className="fs-6 fw-bold">Total Expenses</CFormLabel>
+                      <CFormLabel className="fs-6 fw-bold">Expense Amount</CFormLabel>
                       <CInputGroup>
                         <CInputGroupText className="bg-warning text-dark">₹</CInputGroupText>
                         <CFormInput
-                          value={formatIndianCurrency(currentProject.total_expenses)}
+                          value={formatIndianCurrency(currentProject.sales?.expense_amount || 0)}
                           readOnly
                           className="bg-white fw-bold text-warning"
                         />
                       </CInputGroup>
                     </CCol>
                     <CCol lg={4} md={4} sm={12}>
-                      <CFormLabel className="fs-6 fw-bold">
-                        {currentProject.is_profit ? 'Net Profit' : 'Net Loss'}
-                      </CFormLabel>
+                      <CFormLabel className="fs-6 fw-bold">Net Balance</CFormLabel>
                       <CInputGroup>
                         <CInputGroupText
-                          className={currentProject.is_profit ? 'bg-success text-white' : 'bg-danger text-white'}
+                          className={currentProject.sales?.is_positive_balance ? 'bg-success text-white' : 'bg-danger text-white'}
                         >
                           ₹
                         </CInputGroupText>
                         <CFormInput
-                          value={formatIndianCurrency(Math.abs(currentProject.profit_or_loss))}
+                          value={formatIndianCurrency(currentProject.sales?.net_balance || 0)}
                           readOnly
                           className={`bg-white fw-bold ${
-                            currentProject.is_profit ? 'text-success' : 'text-danger'
+                            currentProject.sales?.is_positive_balance ? 'text-success' : 'text-danger'
                           }`}
                         />
                       </CInputGroup>
@@ -1495,7 +1497,6 @@ const ProjectSummary = () => {
                 </CCardBody>
               </CCard>
 
-              {/* Payment Received in Account */}
               <CCard className="mb-4 border-0" color="secondary" textColor="dark">
                 <CCardBody className="bg-secondary-subtle rounded">
                   <h5 className="text-secondary mb-3">Payment Received in Account</h5>
@@ -1534,51 +1535,173 @@ const ProjectSummary = () => {
                 </CCardBody>
               </CCard>
 
-              {/* Payment Details */}
               <CCard className="mb-4 border-0" color="info" textColor="dark">
                 <CCardBody className="bg-info-subtle rounded">
-                  <div className="d-flex gap-4 mb-3">
+                  <div className="d-flex justify-content-between align-items-center mb-3">
                     <h5 className="text-info mb-0">Payment / Order Details</h5>
-                    <h5 className="text-dark mb-0">
-                      ( Total:
-                      <span className="text-info fw-bold ms-1">
-                        {formatIndianCurrency(currentProject.total_amount)}
-                      </span> )
-                    </h5>
+                    {currentProject.order_details && currentProject.order_details.length > 0 && (
+                      <CButton
+                        color="info"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setShowOrderDetails(!showOrderDetails)}
+                      >
+                        <CIcon 
+                          icon={showOrderDetails ? cilMinus : cilPlus} 
+                          className="me-1" 
+                        />
+                        {showOrderDetails ? 'Hide Details' : 'Show Details'}
+                      </CButton>
+                    )}
                   </div>
+                  <CRow className="g-3 mb-3">
+                    <CCol lg={4} md={6} sm={12}>
+                      <CFormLabel>Amount (without GST)</CFormLabel>
+                      <CInputGroup>
+                        <CInputGroupText className="bg-secondary text-white">₹</CInputGroupText>
+                        <CFormInput
+                          value={formatIndianCurrency(currentProject.order_summary?.total_amount_without_gst || 0)}
+                          readOnly
+                          className="bg-white fw-bold"
+                        />
+                      </CInputGroup>
+                    </CCol>
+                    <CCol lg={4} md={6} sm={12}>
+                      <CFormLabel>GST Amount</CFormLabel>
+                      <CInputGroup>
+                        <CInputGroupText className="bg-primary text-white">₹</CInputGroupText>
+                        <CFormInput
+                          value={formatIndianCurrency(currentProject.order_summary?.gst_amount || 0)}
+                          readOnly
+                          className="bg-white fw-bold text-primary"
+                        />
+                      </CInputGroup>
+                    </CCol>
+                    <CCol lg={4} md={12} sm={12}>
+                      <CFormLabel>Amount (with GST)</CFormLabel>
+                      <CInputGroup>
+                        <CInputGroupText className="bg-info text-white">₹</CInputGroupText>
+                        <CFormInput
+                          value={formatIndianCurrency(currentProject.order_summary?.final_amount_with_gst || 0)}
+                          readOnly
+                          className="bg-white fw-bold text-info"
+                        />
+                      </CInputGroup>
+                    </CCol>
+                  </CRow>
                   <CRow className="g-3">
-                    <CCol lg={6} md={12}>
+                    <CCol lg={6} md={6} sm={12}>
                       <CFormLabel>Paid Amount</CFormLabel>
                       <CInputGroup>
                         <CInputGroupText className="bg-success text-white">₹</CInputGroupText>
                         <CFormInput
-                          value={formatIndianCurrency(currentProject.paid_amount)}
+                          value={formatIndianCurrency(currentProject.order_summary?.paid_amount || 0)}
                           readOnly
                           className="bg-white fw-bold text-success"
                         />
                       </CInputGroup>
                     </CCol>
-                    <CCol lg={6} md={12}>
+                    <CCol lg={6} md={6} sm={12}>
                       <CFormLabel>Pending Amount</CFormLabel>
                       <CInputGroup>
                         <CInputGroupText className="bg-warning text-dark">₹</CInputGroupText>
                         <CFormInput
-                          value={formatIndianCurrency(currentProject.pending_amount)}
+                          value={formatIndianCurrency(currentProject.order_summary?.pending_amount || 0)}
                           readOnly
                           className="bg-white fw-bold text-warning"
                         />
                       </CInputGroup>
                     </CCol>
                   </CRow>
+
+                  {currentProject.order_details && currentProject.order_details.length > 0 && (
+                    <CCollapse visible={showOrderDetails}>
+                      <div className="mt-4">
+                        <h6 className="text-dark mb-3">Individual Order Details</h6>
+                        <div className="table-responsive">
+                          <CTable striped hover className="bg-white">
+                            <CTableHead color="dark">
+                              <CTableRow>
+                                <CTableHeaderCell>Invoice #</CTableHeaderCell>
+                                <CTableHeaderCell>Invoice Date</CTableHeaderCell>
+                                <CTableHeaderCell>Total Amount</CTableHeaderCell>
+                                <CTableHeaderCell>GST</CTableHeaderCell>
+                                <CTableHeaderCell>Final Amount</CTableHeaderCell>
+                                <CTableHeaderCell>Paid</CTableHeaderCell>
+                                <CTableHeaderCell>Pending</CTableHeaderCell>
+                                <CTableHeaderCell>Status</CTableHeaderCell>
+                                <CTableHeaderCell>Payment Type</CTableHeaderCell>
+                              </CTableRow>
+                            </CTableHead>
+                            <CTableBody>
+                              {currentProject.order_details.map((order) => {
+                                const status = getOrderStatusBadge(order.order_status);
+                                return (
+                                  <CTableRow key={order.id}>
+                                    <CTableDataCell>
+                                      <div className="fw-bold">{order.invoice_number || '-'}</div>
+                                      <small className="text-muted">ID: {order.id}</small>
+                                    </CTableDataCell>
+                                    <CTableDataCell>
+                                      {order.invoice_date || '-'}
+                                    </CTableDataCell>
+                                    <CTableDataCell>
+                                      {formatIndianCurrency(order.total_amount)}
+                                      {order.discount > 0 && (
+                                        <div>
+                                          <small className="text-success">
+                                            Discount: {formatIndianCurrency(order.discount)}
+                                          </small>
+                                        </div>
+                                      )}
+                                    </CTableDataCell>
+                                    <CTableDataCell>
+                                      {formatIndianCurrency(order.gst_amount)}
+                                      <div>
+                                        <small className="text-muted">
+                                          {order.cgst > 0 && `CGST: ${formatIndianCurrency(order.cgst)} `}
+                                          {order.sgst > 0 && `SGST: ${formatIndianCurrency(order.sgst)} `}
+                                          {order.igst > 0 && `IGST: ${formatIndianCurrency(order.igst)}`}
+                                        </small>
+                                      </div>
+                                    </CTableDataCell>
+                                    <CTableDataCell className="fw-bold">
+                                      {formatIndianCurrency(order.final_amount)}
+                                    </CTableDataCell>
+                                    <CTableDataCell className="text-success fw-bold">
+                                      {formatIndianCurrency(order.paid_amount)}
+                                    </CTableDataCell>
+                                    <CTableDataCell className="text-danger fw-bold">
+                                      {formatIndianCurrency(order.pending_amount)}
+                                    </CTableDataCell>
+                                    <CTableDataCell>
+                                      <CBadge color={status.color}>{status.text}</CBadge>
+                                      {order.is_settled && (
+                                        <div><CBadge color="success" className="mt-1">Settled</CBadge></div>
+                                      )}
+                                    </CTableDataCell>
+                                    <CTableDataCell>
+                                      {order.payment_type || '-'}
+                                      {order.pay_later && (
+                                        <div><CBadge color="warning" className="mt-1">Pay Later</CBadge></div>
+                                      )}
+                                    </CTableDataCell>
+                                  </CTableRow>
+                                );
+                              })}
+                            </CTableBody>
+                          </CTable>
+                        </div>
+                      </div>
+                    </CCollapse>
+                  )}
                 </CCardBody>
               </CCard>
 
-              {/* Work Done - DTH and Survey Points (No Billing Amounts) */}
               <CCard className="mb-4 border-0" color="success" textColor="dark">
                 <CCardBody className="bg-success-subtle rounded">
                   <h5 className="text-success mb-4">Work Done</h5>
                   
-                  {/* DTH Work */}
                   <div className="mb-4">
                     <h6 className="text-success mb-3">DTH Work</h6>
                     <CRow className="g-3">
@@ -1615,7 +1738,6 @@ const ProjectSummary = () => {
                     </CRow>
                   </div>
 
-                  {/* Survey Work */}
                   <div>
                     <h6 className="text-success mb-3">Survey Work</h6>
                     <CRow className="g-3">
@@ -1654,7 +1776,6 @@ const ProjectSummary = () => {
                 </CCardBody>
               </CCard>
 
-              {/* Expenses */}
               <CCard className="mb-4 border-0" color="warning" textColor="dark">
                 <CCardBody className="bg-warning-subtle rounded">
                   <div className="d-flex gap-4 mb-3">
@@ -1662,7 +1783,7 @@ const ProjectSummary = () => {
                     <h5 className="text-dark mb-0">
                       ( Total:
                       <span className="text-warning fw-bold ms-1">
-                        {formatIndianCurrency(currentProject.total_expenses)}
+                        {formatIndianCurrency(currentProject.expenses?.total_expenses || 0)}
                       </span> )
                     </h5>
                   </div>
@@ -1672,7 +1793,7 @@ const ProjectSummary = () => {
                       <CInputGroup>
                         <CInputGroupText>₹</CInputGroupText>
                         <CFormInput
-                          value={formatIndianCurrency(currentProject.transport)}
+                          value={formatIndianCurrency(currentProject.expenses?.transport || 0)}
                           readOnly
                           className="bg-white fw-bold"
                         />
@@ -1683,7 +1804,7 @@ const ProjectSummary = () => {
                       <CInputGroup>
                         <CInputGroupText>₹</CInputGroupText>
                         <CFormInput
-                          value={formatIndianCurrency(currentProject.other_billing)}
+                          value={formatIndianCurrency(currentProject.expenses?.other_billing || 0)}
                           readOnly
                           className="bg-white fw-bold"
                         />
@@ -1694,7 +1815,7 @@ const ProjectSummary = () => {
                       <CInputGroup>
                         <CInputGroupText>₹</CInputGroupText>
                         <CFormInput
-                          value={formatIndianCurrency(currentProject.total_diesel_amount)}
+                          value={formatIndianCurrency(currentProject.expenses?.diesel || 0)}
                           readOnly
                           className="bg-white fw-bold"
                         />
@@ -1705,7 +1826,7 @@ const ProjectSummary = () => {
                       <CInputGroup>
                         <CInputGroupText>₹</CInputGroupText>
                         <CFormInput
-                          value={formatIndianCurrency(currentProject.extra_billing || 0)}
+                          value={formatIndianCurrency(currentProject.expenses?.extra_billing || 0)}
                           readOnly
                           className="bg-white fw-bold"
                         />
@@ -1715,7 +1836,6 @@ const ProjectSummary = () => {
                 </CCardBody>
               </CCard>
 
-              {/* Vendor Payments Section */}
               <CCard className="mb-4 border-0" color="dark" textColor="dark">
                 <CCardBody className="bg-dark-subtle rounded">
                   <div className="d-flex justify-content-between align-items-center mb-3">
@@ -1849,7 +1969,6 @@ const ProjectSummary = () => {
                 </CCardBody>
               </CCard>
 
-              {/* Raw Materials Section */}
               <CCard className="mb-4 border-0" color="info" textColor="dark">
                 <CCardBody className="bg-info-subtle rounded">
                   <div className="d-flex justify-content-between align-items-center mb-3">
