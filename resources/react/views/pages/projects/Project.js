@@ -309,7 +309,7 @@ const ProjectList = () => {
       <CCardBody>
         <div className="d-flex justify-content-between align-items-start mb-2">
           <div>
-            <small className="text-muted">Type: {project.project_type || "N/A"}</small>
+            <small className="text-muted">Type: {project.project_type?.name || "N/A"}</small>
             <h6 className="mb-1">{project.project_name}</h6>
             <small className="text-muted">ID: {project.id}</small>
           </div>
@@ -433,7 +433,7 @@ const ProjectList = () => {
                       <CTableRow key={project.id}>
                         <CTableDataCell>{project.id}</CTableDataCell>
                         <CTableDataCell>{project.customer_name}</CTableDataCell>
-                        <CTableDataCell>{project.project_type || "N/A"}</CTableDataCell>
+                        <CTableDataCell>{project.project_type?.name || "N/A"}</CTableDataCell>
                         <CTableDataCell>{project.project_name}</CTableDataCell>
                         <CTableDataCell>{project.work_place}</CTableDataCell>
                         <CTableDataCell>{project.start_date || "N/A"}</CTableDataCell>

@@ -23,7 +23,7 @@ class IncomeController extends Controller
         $projectId = $request->get('project_id');
         $invoiceNo = $request->get('invoice_no'); // Add invoice number filtering
 
-        $query = Income::with('project:id,project_name')
+        $query = Income::with(['project.projectType'])
             ->orderBy('created_at', 'desc');
 
         if ($projectId) {
@@ -40,6 +40,7 @@ class IncomeController extends Controller
         // Add project_name to each record without changing structure
         $incomes->getCollection()->transform(function ($income) {
             $income->project_name = $income->project?->project_name ?? null;
+            $income->project_type = $income->project?->projectType?->name ?? null;
             unset($income->project);
             return $income;
         });
@@ -904,6 +905,7 @@ public function update(Request $request, $id)
         $perPage = $request->query('perPage', 30);
         $cursor = $request->query('cursor');
         $projectId = $request->query('projectId');
+        $projectTypeId = $request->query('project_type_id');
 
         if (!$startDate || !$endDate) {
             return response()->json(['error' => 'Start and End date are required.'], 400);
@@ -915,21 +917,27 @@ public function update(Request $request, $id)
         try {
             // Overall summary from income_summary
             $summaryQuery = DB::table('income_summary')
-                ->where('company_id', $companyId)
-                ->whereBetween('date', [$startDate, $endDate]);
+                ->where('income_summary.company_id', $companyId)
+                ->whereBetween('income_summary.date', [$startDate, $endDate]);
 
             if ($projectId) {
-                $summaryQuery->where('project_id', $projectId);
+                $summaryQuery->where('income_summary.project_id', $projectId);
+            }
+
+            if ($projectTypeId) {
+                $summaryQuery->leftJoin('projects', 'income_summary.project_id', '=', 'projects.id')
+                    ->where('projects.project_type_id', $projectTypeId);
             }
 
             $summary = $summaryQuery->selectRaw('
-                SUM(total_amount) as totalIncomeAmount,
-                SUM(invoice_count) as totalInvoices
+                SUM(income_summary.total_amount) as totalIncomeAmount,
+                SUM(income_summary.invoice_count) as totalInvoices
             ')->first();
 
             // Cursor-based paginated daily summary
             $query = DB::table('income_summary')
                 ->leftJoin('projects', 'income_summary.project_id', '=', 'projects.id')
+                ->leftJoin('project_types', 'projects.project_type_id', '=', 'project_types.id')
                 ->where('income_summary.company_id', $companyId)
                 ->whereBetween('income_summary.date', [$startDate, $endDate]);
 
@@ -937,11 +945,16 @@ public function update(Request $request, $id)
                 $query->where('income_summary.project_id', $projectId);
             }
 
+            if ($projectTypeId) {
+                $query->where('projects.project_type_id', $projectTypeId);
+            }
+
             $query->select(
                 'income_summary.date',
                 'income_summary.total_amount as totalIncomeAmount',
                 'income_summary.invoice_count as invoiceCount',
-                'projects.project_name as project_name'
+                'projects.project_name as project_name',
+                'project_types.name as project_type'
             )->orderBy('income_summary.date', 'desc');
 
             $incomes = $query->cursorPaginate($perPage, ['*'], 'cursor', $cursor);

@@ -19,6 +19,10 @@ function All_Reports({ companyId }) {
   const [stateQuarter, setStateQuarter] = useState({ start_date: '', end_date: '' });
   const [stateYear, setStateYear] = useState({ start_date: '', end_date: '' });
   const [activeTab1, setActiveTab1] = useState('Year');
+  
+  // Project Type State
+  const [projectTypes, setProjectTypes] = useState([]);
+  const [selectedProjectType, setSelectedProjectType] = useState('');
   const [stateWeek, setStateWeek] = useState({ start_date: '', end_date: '' });
   const { showToast } = useToast();
   const [currentPage, setCurrentPage] = useState(1);
@@ -62,24 +66,41 @@ function All_Reports({ companyId }) {
   useEffect(() => {
     const fetchProjects = async () => {
       try {
-        const response = await getAPICall(`/api/projects${companyId ? `?companyId=${companyId}` : ''}`);
-        console.log('Projects API Response:', response); // Debug log
-        let projectList = Array.isArray(response) ? response : (Array.isArray(response.data) ? response.data : []);
-        if (Array.isArray(projectList)) {
-          setProjects(projectList.map(project => ({
+        const [projectsResponse, projectTypesResponse] = await Promise.all([
+          getAPICall(`/api/projects${companyId ? `?companyId=${companyId}` : ''}`),
+          getAPICall('/api/project-types') // Ensure this endpoint exists
+        ]);
+
+        if (projectsResponse && Array.isArray(projectsResponse)) {
+          const projectOptions = projectsResponse.map(project => ({
+            value: project.id,
             label: project.project_name,
-            value: project.id
-          })));
+            typeId: project.project_type_id
+          }));
+          setProjects(projectOptions);
+        } else if (projectsResponse && Array.isArray(projectsResponse.data)) { // Handle case where response might be {data: [...]}
+          const projectOptions = projectsResponse.data.map(project => ({
+            value: project.id,
+            label: project.project_name,
+            typeId: project.project_type_id
+          }));
+          setProjects(projectOptions);
         } else {
           showToast('danger', t('MSG.failed_fetch_projects') || 'Failed to fetch projects');
         }
+
+        if (projectTypesResponse && Array.isArray(projectTypesResponse)) {
+          setProjectTypes(projectTypesResponse);
+        } else {
+          // showToast('danger', 'Failed to fetch project types'); // Optional
+        }
       } catch (error) {
-        console.error('Error fetching projects:', error);
-        showToast('danger', t('MSG.failed_fetch_projects') || 'Failed to fetch projects');
+        console.error('Error fetching data:', error);
+        showToast('danger', t('MSG.failed_fetch_projects') || 'Failed to fetch projects'); // Consolidated error message
       }
     };
     fetchProjects();
-  }, [companyId]);
+  }, [companyId, t, showToast]);
 
   useEffect(() => {
     if (activeTab1 === 'Month' && selectedOption === '3' && stateMonth.start_date && stateMonth.end_date) {
@@ -116,6 +137,16 @@ function All_Reports({ companyId }) {
 
   const handleProjectChange = (value) => {
     setSelectedProject(value);
+    resetData();
+  };
+
+  const handleProjectTypeChange = (value) => {
+    setSelectedProjectType(value);
+    setSelectedProject('');
+    resetData();
+  };
+
+  const resetData = () => {
     setIncomeData({ data: [], totalIncomeAmount: 0 });
     setExpenseData({ data: [], totalExpense: 0 });
     setPnLData({ Data: [], totalIncome: 0, totalExpenses: 0, totalProfitLoss: 0 });
@@ -227,7 +258,7 @@ function All_Reports({ companyId }) {
         return () => clearTimeout(timer);
       }
     }
-  }, [activeTab1, stateYear, stateQuarter, stateMonth, stateWeek, selectedProject]);
+  }, [activeTab1, stateYear, stateQuarter, stateMonth, stateWeek, selectedProject, selectedProjectType]);
 
   const fetchReportData = async (page = 1, append = false) => {
     try {
@@ -261,60 +292,80 @@ function All_Reports({ companyId }) {
         return;
       }
 
-      const projectParam = selectedProject ? `&projectId=${selectedProject}` : '';
+      const queryParams = new URLSearchParams();
+      queryParams.append('startDate', date.start_date);
+      queryParams.append('endDate', date.end_date);
+      queryParams.append('perPage', '370');
+
+      if (selectedProject) {
+        queryParams.append('projectId', selectedProject);
+      }
+      if (selectedProjectType) {
+        queryParams.append('project_type_id', selectedProjectType);
+      }
 
       if (selectedOption === '1' || selectedOption === '3') {
-        const resp = await getAPICall(
-          `/api/incomeSummaryReport?startDate=${date.start_date}&endDate=${date.end_date}&perPage=370${incomeCursor ? `&cursor=${incomeCursor}` : ''}${projectParam}`
+        const incomeQueryParams = new URLSearchParams(queryParams);
+        if (incomeCursor) incomeQueryParams.append('cursor', incomeCursor);
+
+        const responseIncomes = await getAPICall(
+          `/api/incomeSummaryReport?${incomeQueryParams.toString()}`
         );
 
-        console.log('Income API Response:', resp); // Debug log
+        console.log('Income API Response:', responseIncomes); // Debug log
 
-        if (resp && resp.incomes) {
-          const incomeArray = resp.incomes.map((log) => ({
+        if (responseIncomes && responseIncomes.incomes) {
+          // Income Data
+          const incomeArray = responseIncomes.incomes.map(log => ({
             date: log.date,
             projectName: log.project_name || 'Unknown Project',
-            totalIncomeAmount: Number(log.totalIncomeAmount) || 0
+            totalIncomeAmount: Number(log.totalIncomeAmount) || 0,
+            projectType: log.project_type || 'N/A'
           }));
 
           rawIncomeData = [...incomeArray];
 
           setIncomeData(prevData => ({
             data: append ? [...prevData.data, ...incomeArray] : incomeArray,
-            totalIncomeAmount: resp.summary?.totalIncomeAmount ? Number(resp.summary.totalIncomeAmount) : (prevData.totalIncomeAmount || 0)
+            totalIncomeAmount: responseIncomes.summary?.totalIncomeAmount ? Number(responseIncomes.summary.totalIncomeAmount) : (prevData.totalIncomeAmount || 0)
           }));
 
           console.log('Updated incomeData:', incomeData); // Debug log
 
-          setHasMorePages(resp.has_more_pages || false);
-          setIncomeCursor(resp.next_cursor || null);
+          setHasMorePages(responseIncomes.has_more_pages || false);
+          setIncomeCursor(responseIncomes.next_cursor || null);
         } else {
           showToast('danger', t('MSG.failed_fetch_income_logs') || 'Failed to fetch income logs');
         }
       }
 
       if (selectedOption === '2' || selectedOption === '3') {
-        const expenseResp = await getAPICall(
-          `/api/expense-report?startDate=${date.start_date}&endDate=${date.end_date}&perPage=370${expenseCursor ? `&cursor=${expenseCursor}` : ''}${projectParam}`
+        const expenseQueryParams = new URLSearchParams(queryParams);
+        if (expenseCursor) expenseQueryParams.append('cursor', expenseCursor);
+
+        const responseExpenses = await getAPICall(
+          `/api/expense-report?${expenseQueryParams.toString()}`
         );
 
-        if (expenseResp && expenseResp.data) {
-          const expenseArray = expenseResp.data.map(expense => ({
+        if (responseExpenses && responseExpenses.data) {
+          // Expense Data
+          const expenseArray = responseExpenses.data.map(expense => ({
             id: expense.id,
             expenseDate: expense.expense_date,
             totalExpense: Number(expense.total_expense) || 0,
-            projectName: expense.project_name || 'Unknown Project'
+            projectName: expense.project_name || 'Unknown Project',
+            projectType: expense.project_type || 'N/A'
           }));
 
           rawExpenseData = [...expenseArray];
 
           setExpenseData(prevData => ({
             data: append ? [...prevData.data, ...expenseArray] : expenseArray,
-            totalExpense: Number(expenseResp.total_expense) || 0
+            totalExpense: Number(responseExpenses.total_expense) || 0
           }));
 
-          setHasMorePages(expenseResp.has_more_pages || false);
-          setExpenseCursor(expenseResp.next_cursor || null);
+          setHasMorePages(responseExpenses.has_more_pages || false);
+          setExpenseCursor(responseExpenses.next_cursor || null);
         } else {
           showToast('danger', t('MSG.failed_fetch_expense') || 'Failed to fetch expenses');
         }
@@ -322,7 +373,7 @@ function All_Reports({ companyId }) {
 
       if (selectedOption === '4') {
         const resp = await getAPICall(
-          `/api/reportProductWiseEarnings?startDate=${date.start_date}&endDate=${date.end_date}&perPage=370${productCursor ? `&cursor=${productCursor}` : ''}${projectParam}`
+          `/api/reportProductWiseEarnings?startDate=${date.start_date}&endDate=${date.end_date}&perPage=370${productCursor ? `&cursor=${productCursor}` : ''}${queryParams}`
         );
 
         if (resp && Array.isArray(resp.data)) {
@@ -331,6 +382,7 @@ function All_Reports({ companyId }) {
             product_name: item.product_name,
             dPrice: Number(item.product_dPrice) || 0,
             totalQty: Number(item.totalQty) || 0,
+            totalRevenue: Number(item.totalRevenue) || 0,
             totalRevenue: Number(item.totalRevenue) || 0,
             projectName: item.project_name || 'Unknown Project'
           }));
@@ -358,7 +410,8 @@ function All_Reports({ companyId }) {
             projectName: income.projectName,
             totalIncome: income.totalIncomeAmount,
             totalExpenses: 0,
-            profitLoss: income.totalIncomeAmount
+            profitLoss: income.totalIncomeAmount,
+            projectType: income.projectType
           });
         });
 
@@ -369,7 +422,8 @@ function All_Reports({ companyId }) {
             projectName: expense.projectName,
             totalIncome: 0,
             totalExpenses: 0,
-            profitLoss: 0
+            profitLoss: 0,
+            projectType: expense.projectType
           };
           existing.totalExpenses += expense.totalExpense;
           existing.profitLoss = existing.totalIncome - existing.totalExpenses;
@@ -474,7 +528,7 @@ function All_Reports({ companyId }) {
               </div>
             </div>
           </div>
-          <div className="col-md-4">
+          {/* <div className="col-md-4">
             <div className={`card ${isProfit ? 'bg-success-light' : 'bg-danger-light'}`}>
               <div className="card-body d-flex align-items-center">
                 <div className="icon-container me-3">
@@ -486,7 +540,7 @@ function All_Reports({ companyId }) {
                 </div>
               </div>
             </div>
-          </div>
+          </div> */}
         </div>
       );
     }
@@ -535,26 +589,29 @@ function All_Reports({ companyId }) {
 
   if (selectedOption === "1") {
     // Income Report
-    headers = ["Date", "Project", "Income Amount"];
+    headers = ["Date", "Project", "Project Type", "Income Amount"];
     rows = incomeData.data.map(item => [
       item.date,
       item.projectName,
+      item.projectType || 'N/A',
       item.totalIncomeAmount
     ]);
   } else if (selectedOption === "2") {
     // Expense Report
-    headers = ["Expense Date", "Project", "Expense Amount"];
+    headers = ["Expense Date", "Project", "Project Type", "Expense Amount"];
     rows = expenseData.data.map(item => [
       item.expenseDate,
       item.projectName,
+      item.projectType || 'N/A',
       item.totalExpense
     ]);
   } else if (selectedOption === "3") {
     // Profit & Loss
-    headers = ["Date", "Project", "Total Income", "Total Expenses", "Profit/Loss"];
+    headers = ["Date", "Project", "Project Type", "Total Income", "Total Expenses", "Profit/Loss"];
     rows = pnlData.Data.map(item => [
       item.date,
       item.projectName,
+      item.projectType || 'N/A',
       item.totalIncome,
       item.totalExpenses,
       item.profitLoss
@@ -598,10 +655,23 @@ function All_Reports({ companyId }) {
           </CTabList>
           <CTabContent>
             <CTabPanel className="p-3" itemKey="Custom">
-              <div className="d-none d-md-flex mb-3 justify-content-between">
+              <div className="d-none d-md-flex mb-3 justify-content-between flex-wrap">
                 <div className="flex-fill mx-1">
                   <Custom setStateCustom={setStateCustom} />
                 </div>
+                <div className="flex-fill mx-1">
+                  <CFormSelect
+                    value={selectedProjectType}
+                    onChange={(e) => handleProjectTypeChange(e.target.value)}
+                    className="larger-dropdown"
+                  >
+                    <option value="">{t('LABELS.select_project_type') || 'Select Project Type'}</option>
+                    {projectTypes.map(pt => (
+                      <option key={pt.id} value={pt.id}>{pt.name}</option>
+                    ))}
+                  </CFormSelect>
+                </div>
+
                 <div className="flex-fill mx-1">
                   <CFormSelect
                     value={selectedProject}
@@ -609,7 +679,7 @@ function All_Reports({ companyId }) {
                     className="larger-dropdown"
                   >
                     <option value="">{t('LABELS.select_project')}</option>
-                    {projects.map(project => (
+                    {projects.filter(p => !selectedProjectType || p.typeId == selectedProjectType).map(project => (
                       <option key={project.value} value={project.value}>{project.label}</option>
                     ))}
                   </CFormSelect>
@@ -634,13 +704,26 @@ function All_Reports({ companyId }) {
                     <Custom setStateCustom={setStateCustom} />
                   </div>
                   <div className="col-12">
+                     <CFormSelect
+                      value={selectedProjectType}
+                      onChange={(e) => handleProjectTypeChange(e.target.value)}
+                      className="larger-dropdown"
+                    >
+                      <option value="">{t('LABELS.select_project_type') || 'Select Project Type'}</option>
+                      {projectTypes.map(pt => (
+                        <option key={pt.id} value={pt.id}>{pt.name}</option>
+                      ))}
+                    </CFormSelect>
+                  </div>
+
+                  <div className="col-12">
                     <CFormSelect
                       value={selectedProject}
                       onChange={(e) => handleProjectChange(e.target.value)}
                       className="larger-dropdown"
                     >
                       <option value="">{t('LABELS.select_project')}</option>
-                      {projects.map(project => (
+                      {projects.filter(p => !selectedProjectType || p.typeId == selectedProjectType).map(project => (
                         <option key={project.value} value={project.value}>{project.label}</option>
                       ))}
                     </CFormSelect>
@@ -678,9 +761,21 @@ function All_Reports({ companyId }) {
               </div>
             </CTabPanel>
             <CTabPanel className="p-3" itemKey="Month">
-              <div className="d-none d-md-flex mb-3 justify-content-between">
+              <div className="d-none d-md-flex mb-3 justify-content-between flex-wrap">
                 <div className="flex-fill mx-1">
                   <Months setStateMonth={setStateMonth} />
+                </div>
+                <div className="flex-fill mx-1">
+                  <CFormSelect
+                    value={selectedProjectType}
+                    onChange={(e) => handleProjectTypeChange(e.target.value)}
+                    className="larger-dropdown"
+                  >
+                    <option value="">{t('LABELS.select_project_type') || 'Select Project Type'}</option>
+                    {projectTypes.map(pt => (
+                      <option key={pt.id} value={pt.id}>{pt.name}</option>
+                    ))}
+                  </CFormSelect>
                 </div>
                 <div className="flex-fill mx-1">
                   <CFormSelect
@@ -689,7 +784,7 @@ function All_Reports({ companyId }) {
                     className="larger-dropdown"
                   >
                     <option value="">{t('LABELS.select_project')}</option>
-                    {projects.map(project => (
+                    {projects.filter(p => !selectedProjectType || p.typeId == selectedProjectType).map(project => (
                       <option key={project.value} value={project.value}>{project.label}</option>
                     ))}
                   </CFormSelect>
@@ -713,6 +808,18 @@ function All_Reports({ companyId }) {
                   <div className="col-12">
                     <Months setStateMonth={setStateMonth} />
                   </div>
+                   <div className="col-12">
+                     <CFormSelect
+                      value={selectedProjectType}
+                      onChange={(e) => handleProjectTypeChange(e.target.value)}
+                      className="larger-dropdown"
+                    >
+                      <option value="">{t('LABELS.select_project_type') || 'Select Project Type'}</option>
+                      {projectTypes.map(pt => (
+                        <option key={pt.id} value={pt.id}>{pt.name}</option>
+                      ))}
+                    </CFormSelect>
+                  </div>
                   <div className="col-12">
                     <CFormSelect
                       value={selectedProject}
@@ -720,7 +827,7 @@ function All_Reports({ companyId }) {
                       className="larger-dropdown"
                     >
                       <option value="">{t('LABELS.select_project')}</option>
-                      {projects.map(project => (
+                      {projects.filter(p => !selectedProjectType || p.typeId == selectedProjectType).map(project => (
                         <option key={project.value} value={project.value}>{project.label}</option>
                       ))}
                     </CFormSelect>
@@ -759,9 +866,21 @@ function All_Reports({ companyId }) {
               </div>
             </CTabPanel>
             <CTabPanel className="p-3" itemKey="Quarter">
-  <div className="d-none d-md-flex mb-3 justify-content-between">
+  <div className="d-none d-md-flex mb-3 justify-content-between flex-wrap">
     <div className="flex-fill mx-1">
       <Quarter setStateQuarter={setStateQuarter} />
+    </div>
+    <div className="flex-fill mx-1">
+      <CFormSelect
+        value={selectedProjectType}
+        onChange={(e) => handleProjectTypeChange(e.target.value)}
+        className="larger-dropdown"
+      >
+        <option value="">{t('LABELS.select_project_type') || 'Select Project Type'}</option>
+        {projectTypes.map(pt => (
+          <option key={pt.id} value={pt.id}>{pt.name}</option>
+        ))}
+      </CFormSelect>
     </div>
     <div className="flex-fill mx-1">
       <CFormSelect
@@ -770,7 +889,7 @@ function All_Reports({ companyId }) {
         className="larger-dropdown"
       >
         <option value="">{t('LABELS.select_project')}</option>
-        {projects.map(project => (
+        {projects.filter(p => !selectedProjectType || p.typeId == selectedProjectType).map(project => (
           <option key={project.value} value={project.value}>{project.label}</option>
         ))}
       </CFormSelect>
@@ -795,6 +914,18 @@ function All_Reports({ companyId }) {
     <div className="row gy-3">
       <div className="col-12">
         <Quarter setStateQuarter={setStateQuarter} />
+      </div>
+      <div className="col-12">
+          <CFormSelect
+          value={selectedProjectType}
+          onChange={(e) => handleProjectTypeChange(e.target.value)}
+          className="larger-dropdown"
+        >
+          <option value="">{t('LABELS.select_project_type') || 'Select Project Type'}</option>
+          {projectTypes.map(pt => (
+            <option key={pt.id} value={pt.id}>{pt.name}</option>
+          ))}
+        </CFormSelect>
       </div>
       <div className="col-12">
         <CFormSelect
@@ -843,9 +974,21 @@ function All_Reports({ companyId }) {
 </CTabPanel>
 
             <CTabPanel className="p-3" itemKey="Week">
-  <div className="d-none d-md-flex mb-3 justify-content-between">
+  <div className="d-none d-md-flex mb-3 justify-content-between flex-wrap">
     <div className="flex-fill mx-1">
       <Week setStateWeek={setStateWeek} />
+    </div>
+    <div className="flex-fill mx-1">
+      <CFormSelect
+        value={selectedProjectType}
+        onChange={(e) => handleProjectTypeChange(e.target.value)}
+        className="larger-dropdown"
+      >
+        <option value="">{t('LABELS.select_project_type') || 'Select Project Type'}</option>
+        {projectTypes.map(pt => (
+          <option key={pt.id} value={pt.id}>{pt.name}</option>
+        ))}
+      </CFormSelect>
     </div>
     <div className="flex-fill mx-1">
       <CFormSelect
@@ -854,7 +997,7 @@ function All_Reports({ companyId }) {
         className="larger-dropdown"
       >
         <option value="">{t('LABELS.select_project')}</option>
-        {projects.map(project => (
+        {projects.filter(p => !selectedProjectType || p.typeId == selectedProjectType).map(project => (
           <option key={project.value} value={project.value}>{project.label}</option>
         ))}
       </CFormSelect>
@@ -877,6 +1020,18 @@ function All_Reports({ companyId }) {
   <div className="d-md-none mb-3">
     <div className="row gy-3">
       <div className="col-12"><Week setStateWeek={setStateWeek} /></div>
+      <div className="col-12">
+          <CFormSelect
+          value={selectedProjectType}
+          onChange={(e) => handleProjectTypeChange(e.target.value)}
+          className="larger-dropdown"
+        >
+          <option value="">{t('LABELS.select_project_type') || 'Select Project Type'}</option>
+          {projectTypes.map(pt => (
+            <option key={pt.id} value={pt.id}>{pt.name}</option>
+          ))}
+        </CFormSelect>
+      </div>
       <div className="col-12">
         <CFormSelect
           value={selectedProject}
@@ -924,8 +1079,20 @@ function All_Reports({ companyId }) {
 </CTabPanel>
 
             <CTabPanel className="p-3" itemKey="Year">
-              <div className="d-none d-md-flex mb-3 align-items-end">
+              <div className="d-none d-md-flex mb-3 align-items-end flex-wrap">
                 <Year setStateYear={setStateYear} />
+                <div className='mx-1 mt-2 flex-fill'>
+                  <CFormSelect
+                    value={selectedProjectType}
+                    onChange={(e) => handleProjectTypeChange(e.target.value)}
+                    className="larger-dropdown"
+                  >
+                    <option value="">{t('LABELS.select_project_type') || 'Select Project Type'}</option>
+                    {projectTypes.map(pt => (
+                      <option key={pt.id} value={pt.id}>{pt.name}</option>
+                    ))}
+                  </CFormSelect>
+                </div>
                 <div className='mx-1 mt-2'>
                   <CFormSelect
                     value={selectedProject}
@@ -933,7 +1100,7 @@ function All_Reports({ companyId }) {
                     className="larger-dropdown"
                   >
                     <option value="">{t('LABELS.select_project')}</option>
-                    {projects.map(project => (
+                    {projects.filter(p => !selectedProjectType || p.typeId == selectedProjectType).map(project => (
                       <option key={project.value} value={project.value}>{project.label}</option>
                     ))}
                   </CFormSelect>
@@ -956,6 +1123,18 @@ function All_Reports({ companyId }) {
                 <div className="row gy-3">
                   <div className="col-12">
                     <Year setStateYear={setStateYear} />
+                  </div>
+                  <div className="col-12">
+                     <CFormSelect
+                      value={selectedProjectType}
+                      onChange={(e) => handleProjectTypeChange(e.target.value)}
+                      className="larger-dropdown"
+                    >
+                      <option value="">{t('LABELS.select_project_type') || 'Select Project Type'}</option>
+                      {projectTypes.map(pt => (
+                        <option key={pt.id} value={pt.id}>{pt.name}</option>
+                      ))}
+                    </CFormSelect>
                   </div>
                   <div className="col-12">
                     <CFormSelect

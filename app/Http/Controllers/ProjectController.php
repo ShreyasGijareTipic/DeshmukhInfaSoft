@@ -70,6 +70,7 @@ public function index(Request $request)
             'pan_number',
             'project_type_id'
         )
+        ->with('projectType') // Eager load project type
         ->where('company_id', $user->company_id)
         ->where('is_visible', true);
         // ->where('is_confirm', 1);  // ✅ only confirmed projects

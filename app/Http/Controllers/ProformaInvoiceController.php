@@ -244,7 +244,7 @@ class ProformaInvoiceController extends Controller
         try {
             $query = ProformaInvoice::with([
                 'workOrder:id,invoice_number,project_id',
-                'project',
+                'project.projectType',
                 'details',
                 'invoiceRules.rule',
                 'incomes'
@@ -288,7 +288,7 @@ class ProformaInvoiceController extends Controller
         try {
             $proformaInvoice = ProformaInvoice::with([
                 'workOrder.items',
-                'project',
+                'project.projectType',
                 'details',
                 'invoiceRules.rule',
                 'incomes'
@@ -505,7 +505,7 @@ class ProformaInvoiceController extends Controller
 
             DB::commit();
 
-            $proformaInvoice->load(['workOrder', 'project', 'details', 'invoiceRules.rule']);
+            $proformaInvoice->load(['workOrder', 'project.projectType', 'details', 'invoiceRules.rule']);
 
             return response()->json([
                 'success' => true,

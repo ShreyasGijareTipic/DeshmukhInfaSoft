@@ -94,6 +94,7 @@ const ProjectSelectionModal = ({ visible, onClose, onSelectProject }) => {
                 <CTableRow>
                   <CTableHeaderCell style={{ width: '50px' }}>Select</CTableHeaderCell>
                   <CTableHeaderCell>Project Name</CTableHeaderCell>
+                  <CTableHeaderCell>Project Type</CTableHeaderCell>
                   <CTableHeaderCell>Customer Name</CTableHeaderCell>
                   <CTableHeaderCell>Location</CTableHeaderCell>
                 </CTableRow>
@@ -117,6 +118,7 @@ const ProjectSelectionModal = ({ visible, onClose, onSelectProject }) => {
                         />
                       </CTableDataCell>
                       <CTableDataCell>{project.project_name}</CTableDataCell>
+                      <CTableDataCell>{project.project_type || '-'}</CTableDataCell>
                       <CTableDataCell>{project.customer_name || project.customer?.name || '-'}</CTableDataCell>
                       <CTableDataCell>{project.work_place || project.location || '-'}</CTableDataCell>
                     </CTableRow>

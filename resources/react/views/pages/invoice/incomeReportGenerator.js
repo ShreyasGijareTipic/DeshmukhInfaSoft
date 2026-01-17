@@ -170,6 +170,7 @@ export const generateIncomeReportPDF = async (startDate, endDate) => {
       projectMap[projectId] = {
         id: projectId,
         name: projectName,
+        type: income.project_type, // Capture type
         incomes: []
       }
     }
@@ -197,7 +198,7 @@ export const generateIncomeReportPDF = async (startDate, endDate) => {
     doc.setTextColor(255, 255, 255)
     doc.setFontSize(10)
     doc.setFont('helvetica', 'bold')
-    doc.text(`Project: ${project.name}`, margin + 2, yPosition + 5.5)
+    doc.text(`Project: ${project.name} ${project.type ? `(${project.type})` : ''}`, margin + 2, yPosition + 5.5)
     
     yPosition += 10
     doc.setTextColor(0, 0, 0)

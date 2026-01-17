@@ -271,6 +271,9 @@ const ProformaInvoiceDetails = () => {
               <p className="mb-1">
                 <strong>Project:</strong> {proformaInvoice.project?.project_name || 'N/A'}
               </p>
+              <p className="mb-1">
+                <strong>Project Type:</strong> {proformaInvoice.project?.project_type?.name || 'N/A'}
+              </p>
               {proformaInvoice.po_number && (
                 <p className="mb-1">
                   <strong>PO Number:</strong> {proformaInvoice.po_number}

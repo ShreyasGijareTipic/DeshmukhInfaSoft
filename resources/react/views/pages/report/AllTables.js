@@ -312,6 +312,10 @@ function All_Tables({
               {isMobile ? 'Project' : (t('LABELS.project_name') || 'Project Name')}
               <span style={getSortIconStyle('projectName')}>{getSortIcon('projectName')}</span>
             </CTableHeaderCell>
+            <CTableHeaderCell onClick={() => handleSort('projectType')} style={headerStyle}>
+              {t('LABELS.project_type') || 'Type'}
+              <span style={getSortIconStyle('projectType')}>{getSortIcon('projectType')}</span>
+            </CTableHeaderCell>
             <CTableHeaderCell onClick={() => handleSort('date')} style={headerStyle}>
               {t('LABELS.date') || 'Date'}
               <span style={getSortIconStyle('date')}>{getSortIcon('date')}</span>
@@ -328,6 +332,10 @@ function All_Tables({
             <CTableHeaderCell onClick={() => handleSort('projectName')} style={headerStyle}>
               {isMobile ? 'Project' : (t('LABELS.project_name') || 'Project Name')}
               <span style={getSortIconStyle('projectName')}>{getSortIcon('projectName')}</span>
+            </CTableHeaderCell>
+            <CTableHeaderCell onClick={() => handleSort('projectType')} style={headerStyle}>
+              {t('LABELS.project_type') || 'Type'}
+              <span style={getSortIconStyle('projectType')}>{getSortIcon('projectType')}</span>
             </CTableHeaderCell>
             <CTableHeaderCell onClick={() => handleSort('expenseDate')} style={headerStyle}>
               {t('LABELS.expense_date') || 'Date'}
@@ -346,6 +354,10 @@ function All_Tables({
               {isMobile ? 'Project' : (t('LABELS.project_name') || 'Project Name')}
               <span style={getSortIconStyle('projectName')}>{getSortIcon('projectName')}</span>
             </CTableHeaderCell>
+            <CTableHeaderCell onClick={() => handleSort('projectType')} style={headerStyle}>
+              {t('LABELS.project_type') || 'Type'}
+              <span style={getSortIconStyle('projectType')}>{getSortIcon('projectType')}</span>
+            </CTableHeaderCell>
             <CTableHeaderCell onClick={() => handleSort('date')} style={headerStyle}>
               {t('LABELS.date') || 'Date'}
               <span style={getSortIconStyle('date')}>{getSortIcon('date')}</span>
@@ -358,10 +370,10 @@ function All_Tables({
               {isMobile ? 'Expenses' : (t('LABELS.total_expenses') || 'Total Expenses')}
               <span style={getSortIconStyle('totalExpenses')}>{getSortIcon('totalExpenses')}</span>
             </CTableHeaderCell>
-            <CTableHeaderCell onClick={() => handleSort('profitLoss')} style={headerStyle}>
+            {/* <CTableHeaderCell onClick={() => handleSort('profitLoss')} style={headerStyle}>
               {isMobile ? 'P/L' : (t('LABELS.profit_loss') || 'Profit/Loss')}
               <span style={getSortIconStyle('profitLoss')}>{getSortIcon('profitLoss')}</span>
-            </CTableHeaderCell>
+            </CTableHeaderCell> */}
           </>
         );
       case '4':
@@ -370,6 +382,10 @@ function All_Tables({
             <CTableHeaderCell onClick={() => handleSort('projectName')} style={headerStyle}>
               {isMobile ? 'Project' : (t('LABELS.project_name') || 'Project Name')}
               <span style={getSortIconStyle('projectName')}>{getSortIcon('projectName')}</span>
+            </CTableHeaderCell>
+            <CTableHeaderCell onClick={() => handleSort('projectType')} style={headerStyle}>
+              {t('LABELS.project_type') || 'Type'}
+              <span style={getSortIconStyle('projectType')}>{getSortIcon('projectType')}</span>
             </CTableHeaderCell>
             <CTableHeaderCell onClick={() => handleSort('product_name')} style={headerStyle}>
               {isMobile ? 'Product' : (t('LABELS.product_name') || 'Product Name')}
@@ -397,7 +413,7 @@ function All_Tables({
   const renderTableRows = () => {
     const data = filteredData;
     if (data.length === 0) {
-      const colSpan = selectedOption === '1' || selectedOption === '2' ? 3 : 5;
+      const colSpan = selectedOption === '1' || selectedOption === '2' ? 4 : 6;
       return (
         <CTableRow>
           <CTableDataCell colSpan={colSpan} className="text-center empty-message">
@@ -418,6 +434,9 @@ function All_Tables({
                 </span>
               </div>
             </CTableDataCell>
+            <CTableDataCell className="project-type-cell">
+              {item.projectType || '-'}
+            </CTableDataCell>
             <CTableDataCell className="date-cell">
               {formatDate(item.date)}
             </CTableDataCell>
@@ -436,6 +455,9 @@ function All_Tables({
                   {item.projectName || '-'}
                 </span>
               </div>
+            </CTableDataCell>
+            <CTableDataCell className="project-type-cell">
+              {item.projectType || '-'}
             </CTableDataCell>
             <CTableDataCell className="date-cell">
               {formatDate(item.expenseDate)}
@@ -456,6 +478,9 @@ function All_Tables({
                 </span>
               </div>
             </CTableDataCell>
+            <CTableDataCell className="project-type-cell">
+               {item.projectType || '-'}
+            </CTableDataCell>
             <CTableDataCell className="date-cell">
               {formatDate(item.date)}
             </CTableDataCell>
@@ -469,11 +494,11 @@ function All_Tables({
                 {formatCurrency(item.totalExpenses)}
               </span>
             </CTableDataCell>
-            <CTableDataCell className={`amount-cell ${item.profitLoss >= 0 ? 'profit-cell' : 'loss-cell'}`}>
+            {/* <CTableDataCell className={`amount-cell ${item.profitLoss >= 0 ? 'profit-cell' : 'loss-cell'}`}>
               <span className="amount-value">
                 {formatCurrency(item.profitLoss)}
               </span>
-            </CTableDataCell>
+            </CTableDataCell> */}
           </>
         )}
         {selectedOption === '4' && (
@@ -484,6 +509,9 @@ function All_Tables({
                   {item.projectName || '-'}
                 </span>
               </div>
+            </CTableDataCell>
+            <CTableDataCell className="project-type-cell">
+               {item.projectType || '-'}
             </CTableDataCell>
             <CTableDataCell className="product-cell">
               <div className="cell-wrapper">

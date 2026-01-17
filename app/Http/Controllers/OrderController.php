@@ -143,6 +143,7 @@ public function index(Request $request)
     try {
         $query = Order::with([
                 'project.supervisor:id,name,mobile,email',
+                'project.projectType', // Add this
                 'customer:id,name,mobile',
                 'user:id,name,mobile',
                 'items'
@@ -163,6 +164,14 @@ public function index(Request $request)
 $projectId = $request->query('project_id');
 if (!empty($projectId)) {
     $query->where('project_id', $projectId);
+}
+
+// ✅ Project Type filter
+$projectTypeId = $request->query('project_type_id');
+if (!empty($projectTypeId)) {
+    $query->whereHas('project', function ($q) use ($projectTypeId) {
+        $q->where('project_type_id', $projectTypeId);
+    });
 }
 
        if ($fromDate && $toDate) {
@@ -212,7 +221,7 @@ if (!empty($projectId)) {
      */
     public function show($id)
     {
-        $order = Order::with('project', 'customer', 'items','invoiceRules.rule')->find($id);
+        $order = Order::with('project.projectType', 'customer', 'items','invoiceRules.rule')->find($id);
         $order->items = $order->items()->get();
         $order->customer = Customer::find($order->customer_id);
         return $order;
@@ -1008,21 +1017,31 @@ public function update(Request $request, $id)
 }
 
 
- public function getAllData()
+    public function getAllData(Request $request)
     {
         $user = Auth::user();
         $companyId = $user->company_id;
+        $projectTypeId = $request->query('project_type_id');
 
         try {
-            $orders = Order::with([
+            $query = Order::with([
                 'project' => function($query) {
-                    $query->select('id', 'project_name', 'customer_name', 'work_place', 'mobile_number', 'customer_id');
+                    $query->select('id', 'project_name', 'customer_name', 'work_place', 'mobile_number', 'customer_id', 'project_type_id')
+                          ->with('projectType:id,name');
                 },
                 'customer:id,name,mobile',
                 'items'
             ])
-            ->where('company_id', $companyId)
-            ->orderBy('created_at', 'desc')
+            ->where('company_id', $companyId);
+
+            // ✅ Project Type filter
+            if (!empty($projectTypeId)) {
+                $query->whereHas('project', function ($q) use ($projectTypeId) {
+                    $q->where('project_type_id', $projectTypeId);
+                });
+            }
+
+            $orders = $query->orderBy('created_at', 'desc')
             ->get()
             ->map(function($order) {
                 // Ensure we have proper customer data
@@ -1367,6 +1386,7 @@ public function updateInvoiceStatus(Request $request, $id)
                     'supervisor_id' => 'nullable|numeric',
                     'commission'    => 'nullable|numeric',
                     'gst_number'    => 'nullable|string|max:255',
+                    'project_type_id' => 'nullable|exists:project_types,id',
                 ]);
 
                 $order->project->update($validated);

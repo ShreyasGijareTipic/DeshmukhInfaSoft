@@ -663,6 +663,11 @@ console.log(company.logo);
     const projNameLines = doc.splitTextToSize(`Project Name: ${projectName}`, colWidth - 4)
     doc.text(projNameLines, col2X, toYPos)
     toYPos += projNameLines.length * 3.5
+
+    // Project Type
+    const projectType = order.project?.projectType?.name || 'N/A'
+    doc.text(`Type: ${projectType}`, col2X, toYPos)
+    toYPos += 3.5
     
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(7.5)

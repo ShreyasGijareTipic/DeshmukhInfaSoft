@@ -177,6 +177,7 @@ const EditInvoice = () => {
             address: project.work_place || '',
             mobile: project.mobile_number || '',
           },
+          project_type: project.project_type?.name || '', // Pass project_type
 
           // 🔑 Location
           lat: data.lat || '',

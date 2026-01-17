@@ -34,6 +34,10 @@ const ProjectTypeManager = () => {
   const [editItem, setEditItem] = useState(null);
   const [editName, setEditName] = useState("");
 
+  // Delete Modal state
+  const [deleteModal, setDeleteModal] = useState(false);
+  const [deleteItem, setDeleteItem] = useState(null);
+
   const fetchProjectTypes = async () => {
     try {
       setLoading(true);
@@ -119,50 +123,47 @@ const ProjectTypeManager = () => {
   }
 
   return (
-    <div className="container-lg p-3">
-      <CCard className="mb-4 shadow-sm border-0">
-        <CCardHeader className="bg-white border-bottom py-3">
-          <h5 className="mb-0 text-primary">Manage Project Types</h5>
+    <div className="container-lg p-2">
+      <CCard className="mb-4">
+        <CCardHeader>
+          <strong>Manage Project Types</strong>
         </CCardHeader>
         <CCardBody>
           {/* Add New Type Form */}
-          <div className="p-3 mb-4 bg-light rounded">
-            <CRow className="align-items-end g-3">
-              <CCol md={8} lg={6}>
-                <CFormInput
-                  label={<strong className="text-muted">New Project Type</strong>}
-                  placeholder="Enter project type name (e.g., Web App, Marketing)"
-                  value={newTypeName}
-                  onChange={(e) => setNewTypeName(e.target.value)}
-                  size="lg"
-                />
-              </CCol>
-              <CCol md={4} lg={3}>
-                <CButton color="primary" size="lg" onClick={handleAddType} disabled={loading} className="w-100 text-white">
-                  {loading ? "Adding..." : "+ Add Project Type"}
-                </CButton>
-              </CCol>
-            </CRow>
-          </div>
+          <CRow className="mb-4 align-items-end">
+            <CCol md={8} lg={6}>
+              <CFormInput
+                label="New Project Type Name"
+                placeholder="Enter project type (e.g., Web App)"
+                value={newTypeName}
+                onChange={(e) => setNewTypeName(e.target.value)}
+              />
+            </CCol>
+            <CCol md={4} lg={2} className="mt-2 mt-md-0">
+              <CButton color="primary" onClick={handleAddType} disabled={loading}>
+                {loading ? "Adding..." : "Add Type"}
+              </CButton>
+            </CCol>
+          </CRow>
 
           {/* List of Types */}
           <div className="table-responsive">
-            <CTable hover bordered align="middle" className="mb-0">
-              <CTableHead color="light">
+            <CTable hover bordered responsive>
+              <CTableHead>
                 <CTableRow>
-                  <CTableHeaderCell className="text-center" style={{ width: "80px" }}>ID</CTableHeaderCell>
+                  <CTableHeaderCell>Sr no</CTableHeaderCell>
                   <CTableHeaderCell>Project Type Name</CTableHeaderCell>
-                  <CTableHeaderCell className="text-center" style={{ width: "200px" }}>Actions</CTableHeaderCell>
+                  <CTableHeaderCell>Actions</CTableHeaderCell>
                 </CTableRow>
               </CTableHead>
               <CTableBody>
                 {projectTypes.length > 0 ? (
-                  projectTypes.map((type) => (
+                  projectTypes.map((type, index) => (
                     <CTableRow key={type.id}>
-                      <CTableDataCell className="text-center fw-bold text-secondary">{type.id}</CTableDataCell>
-                      <CTableDataCell className="fw-semibold">{type.name}</CTableDataCell>
-                      <CTableDataCell className="text-center">
-                        <div className="d-flex justify-content-center gap-2">
+                      <CTableDataCell>{index + 1}</CTableDataCell>
+                      <CTableDataCell>{type.name}</CTableDataCell>
+                      <CTableDataCell>
+                        <div className="d-flex gap-2">
                            <CButton
                             color="warning"
                             size="sm"
@@ -185,8 +186,8 @@ const ProjectTypeManager = () => {
                   ))
                 ) : (
                   <CTableRow>
-                    <CTableDataCell colSpan="3" className="text-center text-muted py-4">
-                      No Project Types found. Add one above!
+                    <CTableDataCell colSpan="3" className="text-center">
+                      No Project Types found.
                     </CTableDataCell>
                   </CTableRow>
                 )}
@@ -219,24 +220,23 @@ const ProjectTypeManager = () => {
       </CModal>
 
       {/* DELETE CONFIRM MODAL */}
-      <CModal visible={deleteModal} onClose={() => setDeleteModal(false)} backdrop="static">
-        <CModalHeader closeButton className="bg-danger text-white">
-          <CModalTitle>Delete Project Type</CModalTitle>
+      <CModal visible={deleteModal} onClose={() => setDeleteModal(false)}>
+        <CModalHeader closeButton>
+          <CModalTitle>Delete Project Type - {deleteItem?.name}?</CModalTitle>
         </CModalHeader>
-        <CModalBody className="p-4">
-          <p className="mb-0" style={{ fontSize: "1.1rem" }}>
-            Are you sure you want to delete <strong>{deleteItem?.name}</strong>?
-          </p>
-          <p className="text-danger mt-2 small">
-            This action cannot be undone.
+        <CModalBody>
+          <p style={{ fontSize: "16px" }}>
+            Do you really want to{" "}
+            <span style={{ color: "red", fontWeight: "bold" }}>Delete</span>{" "}
+            this project type?
           </p>
         </CModalBody>
         <CModalFooter>
           <CButton color="secondary" onClick={() => setDeleteModal(false)}>
-            Cancel
+            Close
           </CButton>
-          <CButton color="danger" onClick={confirmDelete}>
-            Yes, Delete
+          <CButton color="primary" onClick={confirmDelete}>
+            Yes
           </CButton>
         </CModalFooter>
       </CModal>

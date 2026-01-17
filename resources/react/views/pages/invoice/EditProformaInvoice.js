@@ -576,6 +576,7 @@ const handleWorkChange = (index, field, value) => {
                 <CCol md={3}>
                   <small className="text-muted">Project:</small>
                   <div><strong>{proformaData.project?.project_name}</strong></div>
+                  <div className="small text-muted">Type: {proformaData.project?.project_type?.name}</div>
                 </CCol>
                 <CCol md={3}>
                   <small className="text-muted">Customer:</small>

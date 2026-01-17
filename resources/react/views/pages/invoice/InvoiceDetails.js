@@ -143,6 +143,7 @@ const InvoiceDetails = () => {
 
     setFormData({
       project_name: response.project?.project_name || 'N/A',
+      project_type: response.project?.project_type?.name || 'N/A',
       customer: {
         name: response.project?.customer_name || 'N/A',
         address: response.project?.work_place || 'N/A',
@@ -326,6 +327,7 @@ Thank you!`)
           <div className="row section">
             <div className="col-md-6">
               <p><strong>Project Name:</strong> {formData.project_name}</p>
+              <p><strong>Project Type:</strong> {formData.project_type}</p>
               <p><strong>Customer Name:</strong> {formData.customer.name}</p>
               <p><strong>Customer Address:</strong> {formData.customer.address}</p>
               <p><strong>Mobile Number:</strong> {formData.customer.mobile}</p>

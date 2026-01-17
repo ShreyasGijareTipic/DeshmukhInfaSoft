@@ -447,6 +447,7 @@ class ExpenseController extends Controller
         $startDate = $request->query('startDate');
         $endDate = $request->query('endDate');
         $projectId = $request->query('projectId');
+        $projectTypeId = $request->query('project_type_id');
         $perPage = $request->query('perPage', 30);
         $cursor = $request->query('cursor');
 
@@ -460,6 +461,7 @@ class ExpenseController extends Controller
             }
 
             $query = ExpenseSummary::leftJoin('projects', 'expense_summaries.project_id', '=', 'projects.id')
+                ->leftJoin('project_types', 'projects.project_type_id', '=', 'project_types.id')
                 ->where('expense_summaries.company_id', $companyId)
                 ->whereBetween('expense_summaries.expense_date', [$startDate, $endDate]);
 
@@ -467,25 +469,35 @@ class ExpenseController extends Controller
                 $query->where('expense_summaries.project_id', $projectId);
             }
 
+            if ($projectTypeId) {
+                $query->where('projects.project_type_id', $projectTypeId);
+            }
+
             $query->select(
                 'expense_summaries.id',
                 'expense_summaries.expense_date',
                 'expense_summaries.total_expense',
-                'projects.project_name'
+                'projects.project_name',
+                'project_types.name as project_type'
             )->orderBy('expense_summaries.expense_date', 'desc');
 
             $summary = DB::table('expense_summaries')
-                ->where('company_id', $companyId)
-                ->whereBetween('expense_date', [$startDate, $endDate]);
+                ->where('expense_summaries.company_id', $companyId)
+                ->whereBetween('expense_summaries.expense_date', [$startDate, $endDate]);
 
             if ($projectId) {
-                $summary->where('project_id', $projectId);
+                $summary->where('expense_summaries.project_id', $projectId);
             }
 
-            $summary = $summary->selectRaw('SUM(total_expense) as totalExpense')->first();
+            if ($projectTypeId) {
+                $summary->leftJoin('projects', 'expense_summaries.project_id', '=', 'projects.id')
+                    ->where('projects.project_type_id', $projectTypeId);
+            }
+
+            $summary = $summary->selectRaw('SUM(expense_summaries.total_expense) as totalExpense')->first();
 
             $expenseRecords = $query->cursorPaginate($perPage, ['*'], 'cursor', $cursor);
-
+            
             return response()->json([
                 'data' => $expenseRecords->items(),
                 'next_cursor' => $expenseRecords->nextCursor()?->encode(),
@@ -496,4 +508,6 @@ class ExpenseController extends Controller
             return response()->json(['error' => $e->getMessage()], 500);
         }
     }
+
+
 }

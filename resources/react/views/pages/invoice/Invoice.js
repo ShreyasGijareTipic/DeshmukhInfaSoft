@@ -58,6 +58,7 @@ const Invoice = ({ editMode = false, initialData = null, onSubmit = null }) => {
   customer_name: '',
   address: '',
   mobile_number: '',
+  project_type: '', // Add project_type to form state
   customer: { name: '', address: '', mobile: '' },
   invoiceType: 1, // Default: Quotation
   invoiceDate: new Date().toISOString().split('T')[0],
@@ -101,8 +102,23 @@ const Invoice = ({ editMode = false, initialData = null, onSubmit = null }) => {
     mobile_number: '',
     project_name: '',
     work_place: '',
+    project_type_id: '',
     // is_confirm: 0,
   });
+
+  const [projectTypes, setProjectTypes] = useState([]);
+
+  useEffect(() => {
+    const fetchProjectTypes = async () => {
+      try {
+        const response = await getAPICall('/api/project-types');
+        setProjectTypes(response || []);
+      } catch (error) {
+        console.error('Error fetching project types:', error);
+      }
+    };
+    fetchProjectTypes();
+  }, []);
 
   // Payment Terms
   const initialPaymentTerms = [
@@ -171,6 +187,7 @@ const Invoice = ({ editMode = false, initialData = null, onSubmit = null }) => {
           },
           start_date: p.start_date,
           end_date: p.end_date,
+          project_type: p.project_type?.name || '', // Map project_type name
         }))
         .filter((p) => p.project_name && p.customer_id);
 
@@ -199,6 +216,7 @@ const Invoice = ({ editMode = false, initialData = null, onSubmit = null }) => {
       customer_name: initialData.customer?.name || '',
       address: initialData.customer?.address || '',
       mobile_number: initialData.customer?.mobile || '',
+      project_type: initialData.project_type || '', // Initialize project_type
       customer: initialData.customer,
       invoiceType: initialData.invoiceType,
       invoiceDate: initialData.invoiceDate,
@@ -303,6 +321,7 @@ const Invoice = ({ editMode = false, initialData = null, onSubmit = null }) => {
       customer_name: project.customer_name || project.customer?.name || '',
       address: project.work_place || project.location || '',
       mobile_number: project.mobile_number || project.customer?.mobile || '',
+      project_type: project.project_type || '', // Set project_type
       customer: {
         name: project.customer_name || project.customer?.name || '',
         address: project.work_place || project.location || '',
@@ -325,6 +344,7 @@ const Invoice = ({ editMode = false, initialData = null, onSubmit = null }) => {
       customer_name: '',
       address: '',
       mobile_number: '',
+      project_type: '', // Clear project_type
       customer: { name: '', address: '', mobile: '' },
     }));
     setSearchQuery('');
@@ -571,7 +591,8 @@ const calculateTotals = (currentWorks) => {
       if (resp) {
         showToast('success', 'Project added successfully');
         setShowAddProjectModal(false);
-        setNewProjectForm({ customer_name: '', mobile_number: '', project_name: '', work_place: '', is_confirm: 0 });
+        setShowAddProjectModal(false);
+        setNewProjectForm({ customer_name: '', mobile_number: '', project_name: '', work_place: '', project_type_id: '', is_confirm: 0 });
         fetchProjects();
       }
     } catch (error) {
@@ -643,6 +664,11 @@ const calculateTotals = (currentWorks) => {
                             <div className="small text-muted">
                               <strong>Customer:</strong> {project.customer_name}
                             </div>
+                            {project.project_type && (
+                              <div className="small text-muted">
+                                <strong>Type:</strong> {project.project_type}
+                              </div>
+                            )}
                             {project.work_place && (
                               <div className="small text-muted">
                                 <strong>Location:</strong> {project.work_place}
@@ -693,6 +719,11 @@ const calculateTotals = (currentWorks) => {
                       <div className="small text-muted">
                         <strong>Customer:</strong> {form.customer.name}
                       </div>
+                      {form.projectName && allProjects.find(p => p.id === form.projectId)?.project_type && (
+                         <div className="small text-muted">
+                           <strong>Type:</strong> {allProjects.find(p => p.id === form.projectId)?.project_type}
+                         </div>
+                      )}
                       {form.customer.address && (
                         <div className="small text-muted">
                           <strong>Location:</strong> {form.customer.address}
@@ -749,17 +780,21 @@ const calculateTotals = (currentWorks) => {
               </CRow>
 
               <CRow className="mb-3">
-                <CCol md={4}>
+                <CCol md={3}>
                   <CFormLabel>Customer Name</CFormLabel>
                   <CFormInput value={form.customer.name} readOnly placeholder="Select a project to populate" />
                 </CCol>
-                <CCol md={4}>
+                <CCol md={3}>
                   <CFormLabel>Work Location</CFormLabel>
                   <CFormInput value={form.customer.address} readOnly placeholder="Select a project to populate" />
                 </CCol>
-                <CCol md={4}>
+                <CCol md={3}>
                   <CFormLabel>Customer Mobile</CFormLabel>
                   <CFormInput value={form.customer.mobile} readOnly placeholder="Select a project to populate" />
+                </CCol>
+                <CCol md={3}>
+                  <CFormLabel>Project Type</CFormLabel>
+                  <CFormInput value={form.project_type} readOnly placeholder="Select a project to populate" />
                 </CCol>
               </CRow>
 
@@ -1371,6 +1406,24 @@ const calculateTotals = (currentWorks) => {
                   onChange={handleNewProjectChange}
                   maxLength={255}
                 />
+              </CCol>
+            </CRow>
+
+            <CRow className="mb-3">
+              <CCol md={6}>
+                 <CFormLabel>Project Type</CFormLabel>
+                 <CFormSelect
+                    name="project_type_id"
+                    value={newProjectForm.project_type_id}
+                    onChange={handleNewProjectChange}
+                 >
+                    <option value="">Select Project Type</option>
+                    {projectTypes.map((type) => (
+                      <option key={type.id} value={type.id}>
+                        {type.name}
+                      </option>
+                    ))}
+                 </CFormSelect>
               </CCol>
             </CRow>
 

@@ -203,6 +203,7 @@ const UpdateProjectModal = ({ visible, onClose, orderData, onUpdated }) => {
   const [formData, setFormData] = useState({})
   const [loading, setLoading] = useState(false)
   const [accountants, setAccountants] = useState([])
+  const [projectTypes, setProjectTypes] = useState([]) // Add state for project types
 
   console.log(orderData)
 
@@ -219,7 +220,18 @@ const UpdateProjectModal = ({ visible, onClose, orderData, onUpdated }) => {
         console.error("Error fetching accountants:", error)
       }
     }
+
+    const fetchProjectTypes = async () => {
+      try {
+        const response = await getAPICall("/api/project-types")
+        setProjectTypes(Array.isArray(response) ? response : [])
+      } catch (error) {
+        console.error("Error fetching project types:", error)
+      }
+    }
+
     fetchAccountants()
+    fetchProjectTypes()
   }, [])
 
   useEffect(() => {
@@ -239,6 +251,7 @@ const UpdateProjectModal = ({ visible, onClose, orderData, onUpdated }) => {
         commission: orderData.project.commission || '',
         gst_number: orderData.project.gst_number || '',
         pan_number: orderData.project.pan_number || '',
+        project_type_id: orderData.project.project_type_id || '', // Bind project_type_id
       })
     }
   }, [orderData])
@@ -320,6 +333,23 @@ const UpdateProjectModal = ({ visible, onClose, orderData, onUpdated }) => {
                 value={formData.project_name}
                 onChange={handleChange}
               />
+            </CCol>
+
+            {/* Project Type */}
+            <CCol xs={12} sm={6} md={4}>
+              <CFormLabel>Project Type</CFormLabel>
+              <CFormSelect
+                name="project_type_id"
+                value={formData.project_type_id}
+                onChange={handleChange}
+              >
+                <option value="">Select Project Type</option>
+                {projectTypes.map((type) => (
+                  <option key={type.id} value={type.id}>
+                    {type.name}
+                  </option>
+                ))}
+              </CFormSelect>
             </CCol>
 
             {/* Project Cost */}

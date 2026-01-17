@@ -48,10 +48,12 @@ const observerTarget = useRef(null)
   const [selectedIncomeData, setSelectedIncomeData] = useState(null)
 
   const [projects, setProjects] = useState([])
+  const [projectTypes, setProjectTypes] = useState([])
 
 
  const [filters, setFilters] = useState({
   project_id: '',
+  project_type_id: '',
   from_date: '',
   to_date: '',
   date_sort: 'desc',
@@ -100,8 +102,10 @@ const fetchProjects = async () => {
   try {
     const res = await getAPICall('/api/projects') // or your project list API
     setProjects(res || [])
+    const typesRes = await getAPICall('/api/project-types')
+    setProjectTypes(typesRes || [])
   } catch (err) {
-    console.error('Failed to load projects', err)
+    console.error('Failed to load projects/types', err)
   }
 }
 
@@ -207,6 +211,7 @@ const fetchOrders = async (cursor = null, isLoadMore = false) => {
 const resetFilters = () => {
   setFilters({
     project: '',
+    project_type_id: '',
     from_date: '',
     to_date: '',
     date_sort: 'desc',
@@ -478,7 +483,25 @@ const handleDeleteOrder = async (orderId) => {
     <div className="row g-2 align-items-end">
 
       {/* Project Search */}
-     {/* Project Dropdown */}
+<div className="col-md-3">
+  <label className="form-label">Project Type</label>
+  <select
+    className="form-select"
+    value={filters.project_type_id}
+    onChange={(e) =>
+      setFilters({ ...filters, project_type_id: e.target.value })
+    }
+  >
+    <option value="">All Project Types</option>
+    {projectTypes.map((pt) => (
+      <option key={pt.id} value={pt.id}>
+        {pt.name}
+      </option>
+    ))}
+  </select>
+</div>
+
+ {/* Project Dropdown */}
 <div className="col-md-3">
   <label className="form-label">Project</label>
   <select
@@ -679,6 +702,11 @@ const handleDeleteOrder = async (orderId) => {
                               <small className="text-muted d-block">
                                 {order.project?.project_name || 'N/A'}
                               </small>
+                              {order.project?.projectType?.name && (
+                                <small className="text-muted d-block">
+                                  Type: {order.project.projectType.name}
+                                </small>
+                              )}
                               <small className="text-muted d-xl-none">
                                 {order.project?.customer_name || 'N/A'}
                               </small>
@@ -686,6 +714,9 @@ const handleDeleteOrder = async (orderId) => {
                           </CTableDataCell>
                           <CTableDataCell className="d-none d-lg-table-cell">
                             {order.project?.project_name || 'N/A'}
+                            {order.project?.projectType?.name && (
+                              <div className="text-muted small">Type: {order.project.projectType.name}</div>
+                            )}
                             {order.project?.work_place && (
                               <div className="text-muted small">📍 {order.project.work_place}</div>
                             )}
